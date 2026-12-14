@@ -257,7 +257,7 @@ with st.sidebar:
         "Beta",
         min_value=0.0,
         max_value=5.0,
-        value=float(raw_overview.beta or 1.0),
+        value=float(raw_overview.beta if raw_overview.beta is not None else 1.0),
         step=0.05,
         format="%.2f",
     )
@@ -279,20 +279,20 @@ with st.sidebar:
     )
     target_ebitda_margin = pct_input(
         "Target EBITDA margin (%)",
-        defaults.target_ebitda_margin or 0.20,
-        minimum=-0.20,
+        defaults.target_ebitda_margin,
+        minimum=-0.50,
         maximum=0.75,
     )
     target_operating_margin = pct_input(
         "Target operating margin (%)",
-        defaults.target_operating_margin or 0.15,
-        minimum=-0.20,
+        defaults.target_operating_margin,
+        minimum=-0.50,
         maximum=0.75,
     )
     target_fcf_margin = pct_input(
         "Target FCF margin (%)",
-        defaults.target_fcf_margin or 0.10,
-        minimum=-0.30,
+        defaults.target_fcf_margin,
+        minimum=-0.50,
         maximum=0.75,
     )
 
@@ -328,7 +328,7 @@ try:
     capm = calculate_capm(
         CAPMInputs(
             risk_free_rate=risk_free_rate,
-            beta=overview.beta or 1.0,
+            beta=overview.beta if overview.beta is not None else 1.0,
             market_risk_premium=market_risk_premium,
         )
     )
@@ -359,6 +359,15 @@ except ValuationInputError as exc:
 
 gap = upside_downside(dcf.intrinsic_value_per_share, overview.current_price)
 verdict = valuation_verdict(dcf.intrinsic_value_per_share, overview.current_price)
+if dcf.terminal_share is None or dcf.terminal_value <= 0:
+    verdict, gap = "Review cash flows", None
+    st.warning(
+        "Nonpositive enterprise or terminal value. Review steady-state cash flow before interpreting this model."
+    )
+else:
+    st.info(
+        f"Discounted terminal value accounts for {dcf.terminal_share:.1%} of enterprise value. Check WACC and growth in the sensitivity table."
+    )
 tone = "positive" if verdict == "Undervalued" else "negative" if verdict == "Overvalued" else "neutral"
 
 top_metrics = st.columns(5)
@@ -519,6 +528,9 @@ with tabs[4]:
     st.caption(
         "Projected free cash flows are discounted at WACC. Terminal value uses Gordon Growth and is then bridged "
         "from enterprise value to equity value by subtracting debt and adding cash."
+    )
+    st.caption(
+        "WACC requires unlevered cash flow. Provider FCF may include interest. Verify the margin before interpreting enterprise value."
     )
     valuation_cols = st.columns(5)
     with valuation_cols[0]:

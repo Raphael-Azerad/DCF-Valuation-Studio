@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
+from math import isfinite
 
 from dcf_studio.exceptions import ValuationInputError
 
@@ -36,6 +37,8 @@ class WACCResult:
 
 def calculate_wacc(inputs: WACCInputs) -> WACCResult:
     """Calculate WACC from market capital structure and financing costs."""
+    if not all(map(isfinite, astuple(inputs))):
+        raise ValuationInputError("All inputs must be finite.")
     if inputs.market_value_equity < 0 or inputs.market_value_debt < 0:
         raise ValuationInputError("Debt and equity values cannot be negative.")
     if inputs.market_value_equity + inputs.market_value_debt <= 0:

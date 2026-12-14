@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
+from math import isfinite
 
 from dcf_studio.exceptions import ValuationInputError
 
@@ -32,6 +33,8 @@ class CAPMResult:
 
 def calculate_capm(inputs: CAPMInputs) -> CAPMResult:
     """Calculate cost of equity using CAPM."""
+    if not all(map(isfinite, astuple(inputs))):
+        raise ValuationInputError("All inputs must be finite.")
     if inputs.beta < 0:
         raise ValuationInputError("Beta cannot be negative.")
     if inputs.market_risk_premium < 0:

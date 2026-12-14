@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from dcf_studio.exceptions import ValuationInputError
@@ -38,6 +39,11 @@ class DCFResult:
     terminal_growth_rate: float
 
     @property
+    def terminal_share(self) -> float | None:
+        """Signed terminal contribution is interpretable only for positive EV."""
+        return self.pv_terminal_value / self.enterprise_value if self.enterprise_value > 0 else None
+
+    @property
     def pv_of_forecast_cash_flows(self) -> float:
         return float(self.forecast_pv["PV Free Cash Flow"].sum())
 
@@ -54,7 +60,16 @@ def calculate_dcf(inputs: DCFInputs) -> DCFResult:
     if "Free Cash Flow" not in projection.columns:
         raise ValuationInputError("Forecast must include a Free Cash Flow column.")
 
-    projection = projection.sort_index()
+    if not projection.index.is_unique or not projection.columns.is_unique:
+        raise ValuationInputError("Forecast years and columns must be unique.")
+    years = pd.to_numeric(projection.index, errors="coerce").to_numpy(dtype=float)
+    if not np.isfinite(years).all() or (years % 1 != 0).any() or (np.diff(np.sort(years)) != 1).any():
+        raise ValuationInputError("Use consecutive integer forecast years.")
+    projection = projection.iloc[np.argsort(years)].copy()
+    flows = pd.to_numeric(projection["Free Cash Flow"], errors="coerce")
+    if flows.isna().any() or not np.isfinite(flows).all():
+        raise ValuationInputError("Every forecast cash flow must be finite.")
+    projection["Free Cash Flow"] = flows.astype(float)
     periods = range(1, len(projection) + 1)
     projection["Discount Factor"] = [1 / ((1 + inputs.discount_rate) ** period) for period in periods]
     projection["PV Free Cash Flow"] = projection["Free Cash Flow"] * projection["Discount Factor"]
@@ -85,6 +100,12 @@ def calculate_dcf(inputs: DCFInputs) -> DCFResult:
 
 
 def _validate_inputs(inputs: DCFInputs) -> None:
+    if not np.isfinite(
+        [inputs.discount_rate, inputs.terminal_growth_rate, inputs.cash, inputs.debt, inputs.shares_outstanding]
+    ).all():
+        raise ValuationInputError("Valuation assumptions must be finite.")
+    if inputs.terminal_growth_rate <= -1:
+        raise ValuationInputError("Terminal growth must exceed -100%.")
     if inputs.forecast.empty:
         raise ValuationInputError("Forecast cannot be empty.")
     if inputs.discount_rate <= 0:

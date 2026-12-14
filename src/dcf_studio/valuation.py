@@ -141,7 +141,7 @@ def build_default_scenarios(
                 target_operating_margin=base_operating_margin + 0.020,
                 target_fcf_margin=base_fcf_margin + 0.020,
             ),
-            discount_rate=max(discount_rate - 0.010, terminal_growth_rate + 0.010),
+            discount_rate=max(0.001, discount_rate - 0.010, terminal_growth_rate + 0.010),
             terminal_growth_rate=terminal_growth_rate + 0.005,
             probability=0.25,
         ),
@@ -191,7 +191,10 @@ def probability_weighted_value(scenarios: pd.DataFrame) -> float:
     if scenarios.empty:
         return float("nan")
     probabilities = scenarios["probability"]
+    values = scenarios["intrinsic_value_per_share"]
+    if not np.isfinite(values).all() or not np.isfinite(probabilities).all() or (probabilities < 0).any():
+        raise ValuationInputError("Scenario values and weights must be finite with nonnegative weights.")
     total_probability = probabilities.sum()
-    if total_probability <= 0:
-        return float("nan")
+    if total_probability <= 0 or not np.isfinite(total_probability):
+        raise ValuationInputError("Total scenario weight must be finite and positive.")
     return float((scenarios["intrinsic_value_per_share"] * probabilities).sum() / total_probability)

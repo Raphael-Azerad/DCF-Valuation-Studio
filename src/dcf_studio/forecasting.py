@@ -91,7 +91,7 @@ def build_forecast(historical: pd.DataFrame, assumptions: ForecastAssumptions) -
 
 def default_forecast_assumptions(historical: pd.DataFrame, horizon_years: int = 5) -> ForecastAssumptions:
     """Infer balanced default assumptions from historical performance."""
-    revenue_growth = trailing_median(historical.get("Revenue Growth", pd.Series(dtype=float)), default=0.05) or 0.05
+    revenue_growth = trailing_median(historical.get("Revenue Growth", pd.Series(dtype=float)), default=0.05)
     revenue_growth = float(np.clip(revenue_growth, -0.05, 0.18))
 
     margins = _starting_margins(historical)
@@ -125,11 +125,8 @@ def _starting_margins(historical: pd.DataFrame) -> dict[str, float]:
             margin = safe_divide(latest_numerator, latest_revenue, defaults[margin_col])
         if margin is None:
             margin = trailing_median(historical.get(margin_col, pd.Series(dtype=float)), default=defaults[margin_col])
-        margins[margin_col] = float(np.clip(margin or defaults[margin_col], -0.50, 0.75))
+        margins[margin_col] = float(np.clip(margin if margin is not None else defaults[margin_col], -0.50, 0.75))
 
-    net_income_margin = _net_income_margin(historical)
-    if margins["FCF Margin"] < -0.20 and net_income_margin is not None and net_income_margin > 0.05:
-        margins["FCF Margin"] = float(np.clip(net_income_margin, 0.02, 0.45))
     return margins
 
 
@@ -137,13 +134,3 @@ def _target_margin(target: float | None, starting_margin: float) -> float:
     if target is None:
         return starting_margin
     return float(np.clip(target, -0.50, 0.75))
-
-
-def _net_income_margin(historical: pd.DataFrame) -> float | None:
-    if not {"Net Income", "Revenue"}.issubset(historical.columns):
-        return None
-    net_income = latest_valid(historical["Net Income"])
-    revenue = latest_valid(historical["Revenue"])
-    if net_income is None or revenue is None or revenue <= 0:
-        return None
-    return safe_divide(net_income, revenue)

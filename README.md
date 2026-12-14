@@ -211,3 +211,22 @@ No API keys are required for the base app because it uses public `yfinance` data
 ## License
 
 MIT License. See `LICENSE`.
+
+## Interpreting terminal dependence
+
+Forecast rows must have consecutive integer years and finite cash flows. The first row is discounted one full period. Discounted terminal value divided by positive enterprise value measures reliance on future periods beyond the forecast. It can exceed 100% if explicit forecasts consume cash. A nonpositive final flow is a warning sign for a going-concern perpetuity.
+
+WACC assumes free cash flow to the firm. Reported operating cash flow less capital expenditure can include financing effects. Reconcile interest, taxes and reinvestment before using a provider margin as an unlevered estimate. The app does not automatically perform this reconciliation.
+
+Defaults constrain median revenue growth to −5% through 18% and starting margins to −50% through 75%. Measured zeros are retained. Negative FCF is never substituted with net income. Inspect the assumptions before interpreting the model.
+
+## Offline verification
+
+From the repository root in a fresh Python 3.12 environment, install the tested direct versions and run the suite. Installation requires network access. The dashboard test uses synthetic inputs or bundled examples and checks Streamlit rendering without live quotes.
+
+```bash
+python -m pip install -c constraints-tested.txt -e ".[dev]"
+python -m pytest -q
+```
+
+The constraints file pins direct dependencies only. It is not a full environment lock.

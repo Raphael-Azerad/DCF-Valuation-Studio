@@ -46,7 +46,7 @@ def test_default_assumptions_uses_recent_history():
     assert assumptions.target_fcf_margin == pytest.approx(0.13)
 
 
-def test_default_assumptions_normalizes_distorted_financial_fcf():
+def test_default_assumptions_keeps_negative_cash_flow_within_model_bounds():
     history = pd.DataFrame(
         {
             "Revenue": [100.0, 110.0, 120.0],
@@ -60,4 +60,11 @@ def test_default_assumptions_normalizes_distorted_financial_fcf():
 
     assumptions = default_forecast_assumptions(history)
 
-    assert assumptions.target_fcf_margin == pytest.approx(0.25)
+    assert assumptions.target_fcf_margin == pytest.approx(-0.50)
+
+
+def test_flat_growth_and_zero_cash_margin_are_data():
+    history = historical_frame()
+    history["Revenue Growth"] = history["FCF Margin"] = 0.0
+    assumptions = default_forecast_assumptions(history)
+    assert assumptions.near_term_revenue_growth == assumptions.target_fcf_margin == 0

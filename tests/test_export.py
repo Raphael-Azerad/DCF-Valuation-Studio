@@ -13,7 +13,7 @@ from dcf_studio.wacc import WACCInputs, calculate_wacc
 def test_export_workbook_contains_model_sheets_and_formatting():
     overview = CompanyOverview(
         ticker="TEST",
-        name="Test Company",
+        name="=1+2",
         sector="Technology",
         industry="Software",
         summary="",
@@ -51,6 +51,8 @@ def test_export_workbook_contains_model_sheets_and_formatting():
     )
     workbook = load_workbook(BytesIO(workbook_bytes))
 
+    assert workbook["Summary"]["B2"].data_type == "s"
+    assert workbook["Summary"]["B2"].value == "=1+2"
     assert workbook.sheetnames == [
         "Overview",
         "Historical Financials",

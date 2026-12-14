@@ -185,6 +185,11 @@ def _format_workbook(workbook) -> None:
 
     for worksheet in workbook.worksheets:
         worksheet.freeze_panes = "A2"
+        # These are value-only reports. Treat provider and upload labels literally.
+        for row in worksheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
         for cell in worksheet[1]:
             cell.font = header_font
             cell.fill = header_fill

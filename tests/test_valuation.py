@@ -85,3 +85,12 @@ def test_probability_weighted_value_uses_probabilities():
     )
 
     assert probability_weighted_value(scenarios) == pytest.approx(105.0)
+
+
+@pytest.mark.parametrize("value, weight", [(float("nan"), 0.5), (80, -0.1), (80, float("inf"))])
+def test_invalid_scenario(value, weight):
+    from dcf_studio.exceptions import ValuationInputError
+
+    frame = pd.DataFrame({"intrinsic_value_per_share": [100, value], "probability": [0.5, weight]})
+    with pytest.raises(ValuationInputError):
+        probability_weighted_value(frame)

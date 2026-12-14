@@ -58,3 +58,31 @@ def test_dcf_rejects_zero_shares_outstanding():
                 shares_outstanding=0.0,
             )
         )
+
+
+@pytest.mark.parametrize(
+    "years, flows",
+    [
+        ([1, 3], [1, 2]),
+        ([1, 1], [1, 2]),
+        ([1, 2], [None, 2]),
+        ([1, 2], [1, float("inf")]),
+    ],
+)
+def test_invalid_schedule(years, flows):
+    frame = pd.DataFrame({"Free Cash Flow": flows}, index=years)
+    with pytest.raises(ValuationInputError):
+        calculate_dcf(DCFInputs(frame, 0.1, 0.02, 0, 0, 1))
+
+
+def test_level_perpetuity_and_terminal_share():
+    frame = pd.DataFrame({"Free Cash Flow": [10, 10]}, index=[2, 1])
+    result = calculate_dcf(DCFInputs(frame, 0.1, 0, 0, 0, 1))
+    assert result.enterprise_value == pytest.approx(100)
+    assert result.terminal_share == pytest.approx(1 / 1.1**2)
+
+
+@pytest.mark.parametrize("growth", [float("nan"), -1])
+def test_invalid_growth(growth):
+    with pytest.raises(ValuationInputError):
+        calculate_dcf(DCFInputs(forecast_frame(), 0.1, growth, 0, 0, 1))
